@@ -339,6 +339,11 @@ EXPECTED = {
                    "CLEAR001", "CRY007", "SEC007", "EXC001", "MASS001", "LIB001", "DISP001", "XSS005",
                    "DOS001", "SES001", "CRY008", "CRY009", "CRY010", "CRY011"},
     "py_suppress_next.py": {"EVAL001", "SEC001"},
+    # Django @csrf_exempt lives in its own fixture: naming a CSRF
+    # defence anywhere in py_vuln.py would silence CSRF001's
+    # app-level heuristic there (issue #971). The view also formats
+    # SQL, which keeps the file above the critical/high gate.
+    "py_django_csrf_vuln.py": {"CSRF002", "SQLI002"},
     "mktemp_vuln.py": {"PATH003"},
     # PATH001 also fires on the inline concatenation below: any dynamic
     # path argument to a file sink counts as user-influenced there.
@@ -403,7 +408,7 @@ CLEAN = ["py_concat_clean.py", "php_concat_clean.php",
          "ruby_redirect_clean.rb", "tf_clean.tf", "k8s_clean.yaml",
          "cs_clean.cs", "cs_razor_clean.cshtml",
          "rs_clean.rs", "Dockerfile_clean", "vue_clean.vue",
-         "svelte_clean.svelte"]
+         "svelte_clean.svelte", "py_django_csrf_clean.py"]
 
 # Rule x language firing matrix (issue #99). The EXPECTED lists above
 # are subset assertions: they cannot notice when a rule stops firing for
@@ -457,7 +462,7 @@ PINNED_MATRIX = {
     ("CRY006", "go"), ("CRY006", "js"), ("CRY006", "php"), ("CRY006", "py"),
     ("CRY006", "rb"), ("CRY006", "rs"), ("CRY007", "cs"), ("CRY007", "go"), ("CRY007", "js"),
     ("CRY007", "php"), ("CRY007", "py"), ("CRY007", "rb"), ("CRY007", "rs"), ("CRY008", "js"), ("CRY008", "py"), ("CRY008", "go"), ("CRY008", "php"), ("CRY008", "cs"), ("CRY008", "rb"), ("CRY008", "rs"), ("CRY009", "js"), ("CRY009", "py"), ("CRY009", "go"), ("CRY009", "php"), ("CRY009", "cs"), ("CRY009", "rb"), ("CRY009", "rs"), ("CRY010", "js"), ("CRY010", "py"), ("CRY010", "go"), ("CRY010", "php"), ("CRY010", "cs"), ("CRY010", "rb"), ("CRY010", "rs"), ("CRY011", "js"), ("CRY011", "py"), ("CRY011", "go"), ("CRY011", "php"), ("CRY011", "cs"), ("CRY011", "rb"), ("CRY011", "rs"), ("CSRF001", "go"), ("CSRF001", "js"),
-    ("CSRF001", "php"), ("CSRF001", "py"), ("CSRF001", "rs"), ("CSRF002", "rb"), ("DBG001", "go"), ("DBG001", "js"),    ("DBG001", "php"), ("DBG001", "py"), ("DBG001", "rb"), ("DBG001", "cs"), ("DBG001", "rs"), ("DESER001", "js"), ("DESER001", "php"), ("DESER001", "py"), ("DESER001", "cs"),
+    ("CSRF001", "php"), ("CSRF001", "py"), ("CSRF001", "rs"), ("CSRF002", "rb"), ("CSRF002", "py"), ("DBG001", "go"), ("DBG001", "js"),    ("DBG001", "php"), ("DBG001", "py"), ("DBG001", "rb"), ("DBG001", "cs"), ("DBG001", "rs"), ("DESER001", "js"), ("DESER001", "php"), ("DESER001", "py"), ("DESER001", "cs"),
     ("DESER002", "js"), ("DESER002", "py"), ("DESER003", "rb"), ("DESER004", "cs"),
     ("DISP001", "cs"), ("DISP001", "go"), ("DISP001", "php"), ("DISP001", "py"), ("DISP001", "rb"), ("DOCK001", "docker"), ("DOCK002", "docker"),
     ("DOCK003", "docker"), ("DOCK004", "docker"), ("DOCK005", "docker"), ("DOS001", "go"), ("DOS001", "py"), ("DOS001", "cs"), ("DOS001", "js"), ("PLG001", "go"), ("LIB002", "rs"),
@@ -13727,12 +13732,12 @@ class TestCache(unittest.TestCase):
         ported to Go (issue #77; version reserved by the maintainer
         for this PR), and to 204 when REDOS001 was ported to C#
         (issue #912), and to 205 when TF012 landed (issue #1016),
-        and to 206 when TF011 landed (issue #1015); the version-3
+        and to 206 when TF011 landed (issue #1015), and to 207 when CSRF002 was ported to Python (issue #971); the version-3
         rejection behaviour is unchanged."""
         sys.path.insert(0, ROOT)
         import loophalt
-        self.assertEqual(loophalt.CACHE_VERSION, 206,
-                         "CACHE_VERSION must be 206 after TF011 S3 public access block guardrail (issue #1015) landed on top of TF012 (issue #1016) landed on top of the REDOS001 C# port (issue #912) landed on top of KUB006 broad capability detection landed on top of the COOKIE001 Go port (issue #77) landed on top of the PATH003 PHP port (issue #966) landed on top of the post-quantum CRY008-CRY011 rules landed on top of the ERR001 C# port (issue #709) landed on top of the LIB001 JS port (issue #970) landed on top of the SEC007 C# port (issue #779) landed on top of the LOG001 Rust port (issue #838) landed on top of the CRY003 Rust port (issue #696) landed on top of the DBG001 Rust port (issue #930) landed on top of the LIB001 PHP port (issue #924) landed on top of the TMO001 JS port (issue #857) landed on top of the SSTI001 C# port (issue #705) landed on top of the CORS002 C# port (issue #781) landed on top of the LIB002 Rust rule (issue #859) landed on top of Python taint learned function scope (issue #389) landed on top of the SES001 Python port (issue #927) landed on top of the SSH001 C# port (issue #711) landed on top of the DOS001 JavaScript port (issue #917) landed on top of the DOS001 C# port (issue #920) landed on top of the PATH003 JavaScript port (issue #923) landed on top of HDR002's Ruby gate widened to ActionController::API (issue #854 follow-up) landed on top of the XSS005 PHP/Blade port (issue #913) landed on top of the DOS001 Python port (issue #916) landed on top of the HDR002 Ruby port (issue #854) landed on top of the MASS001 Rust port (issue #915) landed on top of the XSS005 C# port (issue #848) landed on top of the DISP001 C# port (issue #846) landed on top of the CLEAR001 Rust port (issue #840) landed on top of the ASSERT001 C# port (issue #851) landed on top of the CRY005 Rust port (issue #835) landed on top of the SQLI scalar-cast fix (issue #903) landed on top of DESER004 learned the other unsafe .NET deserializers (issue #505) landed on top of the DESER001 C# port (issue #842) landed on top of the CRY007 Ruby port (issue #712) landed on top of the HDR002 PHP port "
+        self.assertEqual(loophalt.CACHE_VERSION, 207,
+                         "CACHE_VERSION must be 207 after the CSRF002 Python port (issue #971) landed on top of TF011 S3 public access block guardrail (issue #1015) landed on top of TF012 (issue #1016) landed on top of the REDOS001 C# port (issue #912) landed on top of KUB006 broad capability detection landed on top of the COOKIE001 Go port (issue #77) landed on top of the PATH003 PHP port (issue #966) landed on top of the post-quantum CRY008-CRY011 rules landed on top of the ERR001 C# port (issue #709) landed on top of the LIB001 JS port (issue #970) landed on top of the SEC007 C# port (issue #779) landed on top of the LOG001 Rust port (issue #838) landed on top of the CRY003 Rust port (issue #696) landed on top of the DBG001 Rust port (issue #930) landed on top of the LIB001 PHP port (issue #924) landed on top of the TMO001 JS port (issue #857) landed on top of the SSTI001 C# port (issue #705) landed on top of the CORS002 C# port (issue #781) landed on top of the LIB002 Rust rule (issue #859) landed on top of Python taint learned function scope (issue #389) landed on top of the SES001 Python port (issue #927) landed on top of the SSH001 C# port (issue #711) landed on top of the DOS001 JavaScript port (issue #917) landed on top of the DOS001 C# port (issue #920) landed on top of the PATH003 JavaScript port (issue #923) landed on top of HDR002's Ruby gate widened to ActionController::API (issue #854 follow-up) landed on top of the XSS005 PHP/Blade port (issue #913) landed on top of the DOS001 Python port (issue #916) landed on top of the HDR002 Ruby port (issue #854) landed on top of the MASS001 Rust port (issue #915) landed on top of the XSS005 C# port (issue #848) landed on top of the DISP001 C# port (issue #846) landed on top of the CLEAR001 Rust port (issue #840) landed on top of the ASSERT001 C# port (issue #851) landed on top of the CRY005 Rust port (issue #835) landed on top of the SQLI scalar-cast fix (issue #903) landed on top of DESER004 learned the other unsafe .NET deserializers (issue #505) landed on top of the DESER001 C# port (issue #842) landed on top of the CRY007 Ruby port (issue #712) landed on top of the HDR002 PHP port "
                          "(issue #853) landed on top of the XSS005 Ruby port "
                          "(issue #847) landed on top of the SES001 addition "
                          "(issue #720) landed on top of the PERM001 C# port "                         "(issue #839) landed on top of the XPATH001 Rust port "
@@ -20107,6 +20112,64 @@ class TestIssue927Ses001Python(unittest.TestCase):
         )
         self.assertEqual(self._scan_py(code), [],
                          "safe Django login forms should stay silent")
+
+
+class TestIssue971Csrf002Python(unittest.TestCase):
+    """CSRF002: Django views that switch the CSRF check off."""
+
+    @staticmethod
+    def _scan_py(code):
+        with tempfile.NamedTemporaryFile(suffix=".py", mode="w",
+                                         delete=False) as tmp:
+            tmp.write(code)
+            path = tmp.name
+        try:
+            _code, findings = scan(path)
+        finally:
+            os.unlink(path)
+        return [f for f in findings if f["rule_id"] == "CSRF002"]
+
+    def test_csrf_exempt_on_a_view_fires(self):
+        # Issue #971: @csrf_exempt decorates a state-changing view.
+        code = (
+            "from django.views.decorators.csrf import csrf_exempt\n"
+            "\n"
+            "\n"
+            "@csrf_exempt\n"
+            "def transfer(request):\n"
+            "    move_money(request.POST['to'], request.POST['amount'])\n"
+        )
+        hits = self._scan_py(code)
+        self.assertEqual({f["line"] for f in hits}, {4},
+                         "@csrf_exempt on a view should fire")
+        self.assertEqual({f["severity"] for f in hits}, {"medium"})
+
+    def test_safe_django_shapes_stay_silent(self):
+        # Issue #971: csrf_protect, an undecorated view, a commented-out
+        # decorator and the name inside a string are all safe.
+        code = (
+            "from django.views.decorators.csrf import csrf_protect\n"
+            "\n"
+            "\n"
+            "@csrf_protect\n"
+            "def protected(request):\n"
+            "    move_money(request.POST['to'], request.POST['amount'])\n"
+            "\n"
+            "\n"
+            "def untouched(request):\n"
+            "    move_money(request.POST['to'], request.POST['amount'])\n"
+            "\n"
+            "\n"
+            "def commented(request):\n"
+            "    # @csrf_exempt would be unsafe here: inert in a comment.\n"
+            "    move_money(request.POST['to'], request.POST['amount'])\n"
+            "\n"
+            "\n"
+            "note = '@csrf_exempt in a string is not a decorator'\n"
+        )
+        self.assertEqual(self._scan_py(code), [],
+                         "safe Django CSRF shapes should stay silent")
+
 
 class TestXss005Ruby(unittest.TestCase):
     """Issue #847: XSS005 Ruby raw() / html_safe marking user input

@@ -6,6 +6,19 @@ All notable changes to Loophalt (formerly Loophole) are documented here.
 
 ### Added
 
+- **CSRF002 ported to Python (fixes #971)** — a Django view decorated
+  with `@csrf_exempt` now fires CSRF002 (medium, CWE-352): the decorator
+  switches off `CsrfViewMiddleware`'s anti-CSRF token check for that
+  view, so a malicious page can make a logged-in victim's browser POST
+  to it. The decorator must sit on a `def`/`async def` view (blank lines,
+  comments and further decorators between them are fine); `csrf_protect`,
+  an undecorated view, a commented-out decorator and the name inside a
+  string stay silent. The vulnerable case lives in its own
+  `py_django_csrf_vuln.py` fixture because naming a CSRF defence inside
+  `py_vuln.py` silences CSRF001's file-level heuristic there; the clean
+  half is `py_django_csrf_clean.py`. Fixtures, `REFERENCE.md` and the
+  README rule table updated, and `CACHE_VERSION` 207.
+
 - **REDOS001 ported to C# (fixes #912)** — `new Regex("(a+)+$")` and
   the static `Regex.IsMatch` / `Match` / `Matches` / `Replace` / `Split`
   calls with a literal nested-quantifier pattern now fire REDOS001

@@ -452,6 +452,11 @@ CACHE_VERSION = 205
 # Version 206 was assigned for this PR by the maintainer (205 was
 # taken by TF012 in #1024, merged ahead of this one).
 CACHE_VERSION = 206
+# v207: CSRF002 now checks Python files (issue #971), so previously
+# silent Django views decorated with @csrf_exempt are now reported and
+# caches need rescanning. Version 207 is the next free slot above main's
+# 206; the maintainer's earlier 150 predates the 140-206 allocations.
+CACHE_VERSION = 207
 
 # Home of the rule docs: the README rules table carries one named anchor
 # per rule (<a name="rule-sec001">), so every rule links to its own row.
@@ -13869,6 +13874,50 @@ _CSRF002_FIX = ("Restore the default: remove the skip / "
                 "`:null_session` only for API-only controllers that "
                 "never render HTML forms.")
 
+# Django's @csrf_exempt is the same opt-out shape as Rails'
+# skip_before_action (issue #971): CsrfViewMiddleware stops checking the
+# anti-CSRF token for the decorated view. Only a decorator on a view
+# counts — the name in an import, a comment or a string is inert.
+_CSRF002_PY_EXEMPT = re.compile(r"^\s*@csrf_exempt\b")
+_CSRF002_PY_DEF = re.compile(r"^\s*(?:async\s+)?def\s+\w+\s*\(")
+_CSRF002_PY_WHY = ("Django's CsrfViewMiddleware checks an anti-CSRF token "
+                   "on state-changing requests; @csrf_exempt switches that "
+                   "check off for the decorated view, so a malicious page "
+                   "can make a logged-in victim's browser POST to it — a "
+                   "transfer, a settings change, an account-takeover step.")
+_CSRF002_PY_FIX = ("Remove @csrf_exempt and let CsrfViewMiddleware validate "
+                   "the token (or keep csrf_protect on the view). It is "
+                   "only safe on endpoints that authenticate the request "
+                   "some other way — a signature-verified webhook, a token "
+                   "header — never on cookie-authenticated forms.")
+
+
+def _csrf002_py(ctx):
+    """1-based line numbers of Django views decorated with @csrf_exempt.
+
+    The decorator must sit on a view: blank lines, comments and further
+    decorators are skipped, and a `def`/`async def` has to follow. A
+    `@csrf_exempt` written in a comment or a string never matches, and
+    `csrf_protect` / an undecorated view stay silent.
+    """
+    lines = []
+    for i, line in enumerate(ctx.lines):
+        cut = _py_comment_at(line)
+        if not _CSRF002_PY_EXEMPT.match(line if cut is None else line[:cut]):
+            continue
+        for j in range(i + 1, len(ctx.lines)):
+            nxt = ctx.lines[j]
+            cut = _py_comment_at(nxt)
+            if cut is not None:
+                nxt = nxt[:cut]
+            stripped = nxt.strip()
+            if not stripped or stripped.startswith("@"):
+                continue
+            if _CSRF002_PY_DEF.match(nxt):
+                lines.append(i + 1)
+            break
+    return lines
+
 
 def _rb_class_body(lines, lineno):
     """0-based (start, end) slice of the `class` body enclosing a 1-based
@@ -13897,7 +13946,15 @@ def _rb_class_body(lines, lineno):
 
 
 def rule_CSRF002(ctx):
-    """Rails controller with CSRF protection explicitly disabled (Ruby)."""
+    """Rails controller / Django view with CSRF protection explicitly
+    disabled (Ruby: skip_before_action / skip_forgery_protection;
+    Python: @csrf_exempt on a view)."""
+    if ctx.lang == "py":
+        return [ctx.hit(
+            "CSRF002", "medium",
+            "Django CSRF protection disabled (@csrf_exempt)",
+            lineno, _CSRF002_PY_WHY, _CSRF002_PY_FIX)
+            for lineno in _csrf002_py(ctx)]
     if ctx.lang != "rb":
         return []
     out = []
@@ -22677,7 +22734,7 @@ RULES = [
     ("REDIR001", ("js", "py", "go", "php", "rb", "cs"), rule_REDIR001),
     ("ZIP001", ("js", "py", "php", "go", "rb", "cs"), rule_ZIP001),
     ("CSRF001", ("js", "py", "go", "php", "rs"), rule_CSRF001),
-    ("CSRF002", ("rb",), rule_CSRF002),
+    ("CSRF002", ("rb", "py"), rule_CSRF002),
     ("UPL001", ("js", "py", "php", "go", "rb", "cs"), rule_UPL001),
     ("REDOS001", ("js", "py", "go", "php", "rb", "rs", "cs"), rule_REDOS001),
     ("REDOS002", ("js", "py", "go", "php", "rb"), rule_REDOS002),
