@@ -24258,7 +24258,11 @@ _WS001_FIX = ("Compare r.Header.Get(\"Origin\") against an allowlist of "
 # Ruby (issue #1185): ActionCable's origin check is on by default;
 # disable_request_forgery_protection = true turns it off entirely.
 # Only the literal true fires — false, an allowed_request_origins
-# allowlist, and commented-out lines stay silent.
+# allowlist, and commented-out lines stay silent. The setting
+# named only inside a string, heredoc body or =begin/=end block
+# comment is inert text, not code, so matching runs on the
+# heredoc/string-masked text (live #{...} interpolation, where
+# the assignment really executes, stays visible).
 _WS001_RB_WHY = ("ActionCable's disable_request_forgery_protection = true "
                  "turns off the WebSocket origin check entirely, so any "
                  "website can open an authenticated ActionCable "
@@ -24363,12 +24367,18 @@ def rule_WS001(ctx):
     CheckOrigin returning true for any origin, or Rails ActionCable
     disable_request_forgery_protection = true (issue #1185)."""
     if ctx.lang == "rb":
+        # Mask heredoc bodies / block comments first, then string
+        # contents; both masks preserve newlines (and live
+        # interpolation), so match offsets still map to the
+        # original line numbers.
+        text = _rb_mask_string_contents(
+            _rb_mask_heredoc_bodies("\n".join(ctx.lines)))
         return [ctx.hit(
             "WS001", "high",
             "ActionCable allows any origin (forgery protection disabled)",
-            i, _WS001_RB_WHY, _WS001_RB_FIX)
-            for i, line in enumerate(ctx.lines, 1)
-            if _WS001_RB.search(_code_line(line, "rb"))]
+            text.count("\n", 0, m.start()) + 1,
+            _WS001_RB_WHY, _WS001_RB_FIX)
+            for m in _WS001_RB.finditer(text)]
     return [ctx.hit(
         "WS001", "high",
         "WebSocket CheckOrigin allows any origin", i,
