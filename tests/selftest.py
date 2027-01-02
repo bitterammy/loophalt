@@ -29337,6 +29337,15 @@ class TestIssue1185Ws001Ruby(unittest.TestCase):
         hits = self._scan_rb(src)
         self.assertEqual(len(hits), 1)
         self.assertEqual(hits[0].severity, "high")
+        # A real assignment after a string on the same line, and
+        # one inside live interpolation (where it really
+        # executes), still fire.
+        for firing in (
+                "label = 'cable'; config.action_cable."
+                "disable_request_forgery_protection = true\n",
+                'x = "#{config.action_cable.'
+                'disable_request_forgery_protection = true}"\n'):
+            self.assertEqual(len(self._scan_rb(firing)), 1, firing)
 
     def test_allowlist_false_and_comments_stay_silent(self):
         clean = (
@@ -29348,6 +29357,22 @@ class TestIssue1185Ws001Ruby(unittest.TestCase):
             "end\n"
         )
         self.assertEqual(self._scan_rb(clean), [])
+        # The setting named only in inert text -- a string, a
+        # heredoc body or an =begin/=end block comment -- is not
+        # code and stays silent.
+        for inert in (
+                'x = "disable_request_forgery_protection = true"\n',
+                "x = 'disable_request_forgery_protection = true'\n",
+                "x = %q(disable_request_forgery_protection = true)\n",
+                'x = "#{1} disable_request_forgery_protection'
+                ' = true"\n',
+                "note = <<~TEXT\n"
+                "  disable_request_forgery_protection = true\n"
+                "TEXT\n",
+                "=begin\n"
+                "disable_request_forgery_protection = true\n"
+                "=end\n"):
+            self.assertEqual(self._scan_rb(inert), [], inert)
 
 
 class TestTf023(unittest.TestCase):
