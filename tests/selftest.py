@@ -29517,9 +29517,11 @@ class TestIssue1160LlmPlugin(unittest.TestCase):
 
 class TestExtract001FullyTrusted(unittest.TestCase):
     """EXTRACT001: filter='fully_trusted' explicitly disables
-    extraction sanitisation, so it fires like a missing filter;
-    a real filter ('data' / 'tar' / a callable / a variable),
-    including one wrapped onto a following line, stays silent."""
+    extraction sanitisation, so it fires like a missing filter --
+    as does its callable spelling tarfile.fully_trusted_filter
+    (or the bare imported name); a real filter ('data' / 'tar' /
+    a callable / a variable), including one wrapped onto a
+    following line, stays silent."""
 
     def test_fully_trusted_fires_and_real_filters_stay_silent(self):
         cases = [
@@ -29542,6 +29544,16 @@ class TestExtract001FullyTrusted(unittest.TestCase):
             ("tar.extractall('/tmp/out', filter='tar')\n", 0),
             ("tar.extractall('/tmp/out', "
              "filter=tarfile.data_filter)\n", 0),
+            ("tar.extractall('/tmp/out', "
+             "filter=tarfile.fully_trusted_filter)\n", 1),
+            ("tar.extractall('/tmp/out', "
+             "filter=fully_trusted_filter)\n", 1),
+            ("tar.extractall('/tmp/out', "
+             "filter=(tarfile.fully_trusted_filter))\n", 1),
+            ("tar.extractall('/tmp/out', "
+             "filter=my_fully_trusted_filter)\n", 0),
+            ("tar.extractall('/tmp/out', "
+             "filter=fully_trusted_filter_v2)\n", 0),
             ("tar.extractall('/tmp/out', filter=chosen_filter)\n", 0),
             ("# tar.extractall('/tmp/out', "
              "filter='fully_trusted')\n", 0),
