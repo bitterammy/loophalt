@@ -33346,13 +33346,14 @@ def rule_EXTRACT001(ctx):
     ``.extractall(...)`` call is judged on its own, with arguments
     collected across lines (via _call_args_ml, as in rule_GQL002),
     so a wrapped ``filter='data'`` on a following line stays
-    silent. A missing filter fires, and so does
-    ``filter='fully_trusted'`` — that value explicitly disables
-    sanitisation, so treating any ``filter=`` as safe was a false
-    negative. Any other filter value ('data', 'tar', a callable
-    such as tarfile.data_filter, or a variable) stays silent, as
-    before; a ``filter=`` nested inside another argument does not
-    count.
+    silent. A missing filter fires, and so do
+    ``filter='fully_trusted'`` and its callable spelling
+    ``filter=tarfile.fully_trusted_filter`` (or the bare imported
+    name) — both explicitly disable sanitisation, so treating any
+    ``filter=`` as safe was a false negative. Any other filter
+    value ('data', 'tar', a callable such as tarfile.data_filter,
+    or a variable) stays silent, as before; a ``filter=`` nested
+    inside another argument does not count.
     """
     out = []
     for i, line in enumerate(ctx.lines, 1):
@@ -33367,7 +33368,9 @@ def rule_EXTRACT001(ctx):
                     if m:
                         filt = m.group(1)
                 if filt is None or re.fullmatch(
-                        r"\(?\s*(['\"])fully_trusted\1\s*\)?", filt):
+                        r"\(?\s*(?:(['\"])fully_trusted\1|"
+                        r"(?:[A-Za-z_]\w*\s*\.\s*)*"
+                        r"fully_trusted_filter)\s*\)?", filt):
                     unsafe = True
                     break
             if not unsafe:
@@ -33376,7 +33379,8 @@ def rule_EXTRACT001(ctx):
                 "EXTRACT001", "medium",
                 "zip/tar extractall without a path filter", i,
                 "extractall() without filter='data' (Python 3.12+) "
-                "— or with filter='fully_trusted', which disables "
+                "— or with filter='fully_trusted' / "
+                "tarfile.fully_trusted_filter, which disables "
                 "sanitisation entirely — extracts entries exactly "
                 "as named in the archive: a crafted ../ member "
                 "writes outside the target directory (zip-slip), "
